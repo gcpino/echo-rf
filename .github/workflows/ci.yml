@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure & Build (Release + OpenMP)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DECHO_RF_ENABLE_NATIVE=OFF
+          cmake --build build -j
+
+      - name: Run Physics & BVH Validation (Release)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Configure & Build (ASan + UBSan)
+        run: |
+          cmake -B build-san -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DECHO_RF_ENABLE_NATIVE=OFF \
+            -DECHO_RF_USE_OPENMP=OFF \
+            -DCMAKE_CXX_FLAGS="-O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-san -j
+
+      - name: Run Physics & BVH Validation (ASan + UBSan)
+        run: ctest --test-dir build-san --output-on-failure

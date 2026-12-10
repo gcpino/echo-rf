@@ -1,0 +1,27 @@
+# Build artifacts
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+
+# Demo & simulation outputs
+*.ppm
+*.png
+!docs/*.png
+*.ply
+*.csv
+output/
+
+# Editor / IDE / OS
+.cache/
+.vscode/
+.idea/
+.DS_Store
+*~
+*.swp
