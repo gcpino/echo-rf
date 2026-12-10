@@ -59,8 +59,8 @@ During recursive subdivision (`BVH::subdivide`), left and right child nodes are 
 
 At each internal node containing $N > 4$ triangles (up to `kMaxDepth = 32`), `BVH::subdivide()` evaluates 7 candidate split planes across each axis $a \in \{X, Y, Z\}$ (`kSahBins = 8`):
 
-1. **Binning ($O(N)$)**: Triangles are mapped to bins via their precomputed centroids, accumulating per-bin counts and bounding boxes.
-2. **Bidirectional prefix sweep ($O(K)$)**: A single pass accumulates left-prefix counts/areas $(N_L[i], A(B_L[i]))$ and right-suffix counts/areas $(N_R[i], A(B_R[i]))$.
+1. **Binning ($`O(N)`$)**: Triangles are mapped to bins via their precomputed centroids, accumulating per-bin counts and bounding boxes.
+2. **Bidirectional prefix sweep ($`O(K)`$)**: A single pass accumulates left-prefix counts/areas $(N_L[i], A(B_L[i]))$ and right-suffix counts/areas $(N_R[i], A(B_R[i]))$.
 3. **SAH cost & termination**: Candidate split cost $C_i = N_L[i]\,A(B_L[i]) + N_R[i]\,A(B_R[i])$ is compared against the unsplit parent leaf cost $C_{\mathrm{parent}} = N \cdot A(B_{\mathrm{parent}})$. If $\min C_i \ge C_{\mathrm{parent}}$, subdivision stops early rather than creating unprofitable splits.
 4. **In-place partition & transient memory**: Triangles and centroids are partitioned in place around `best_pos`; the temporary `centroids` array is local to `BVH::build()` and freed immediately upon completion.
 

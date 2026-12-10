@@ -73,7 +73,7 @@ $$\frac{E(R)}{E_0} = \Gamma \cdot \frac{\lambda}{4\pi R} \exp(-j k R)$$
 
 ### 2.2 Analytical Two-Ray Ground Reflection & Interference Nulls
 
-Consider a transmitter at $\mathbf{r}_t = (0, 0, h_t)$ and a receiver at $\mathbf{r}_r = (d, 0, h_r)$ above a flat ground plane at $z = 0$. Coherent superposition sums the line-of-sight path $R_{\mathrm{dir}} = \sqrt{d^2 + (h_r - h_t)^2}$ and the ground-reflected specular path $R_{\mathrm{ref}} = \sqrt{d^2 + (h_r + h_t)^2}$:
+Consider a transmitter at $`\mathbf{r}_t = (0, 0, h_t)`$ and a receiver at $`\mathbf{r}_r = (d, 0, h_r)`$ above a flat ground plane at $z = 0$. Coherent superposition sums the line-of-sight path $`R_{\mathrm{dir}} = \sqrt{d^2 + (h_r - h_t)^2}`$ and the ground-reflected specular path $`R_{\mathrm{ref}} = \sqrt{d^2 + (h_r + h_t)^2}`$:
 
 $$\frac{E_{\mathrm{tot}}(d)}{E_0} = \frac{\lambda}{4\pi} \left[ \frac{\exp(-j k R_{\mathrm{dir}})}{R_{\mathrm{dir}}} + \Gamma_{\perp}(\theta_i)\,\frac{\exp(-j k R_{\mathrm{ref}})}{R_{\mathrm{ref}}} \right]$$
 
@@ -106,26 +106,26 @@ Unlike specular $\Gamma_{\parallel}$, $\alpha_{HH}$ and $\alpha_{VV}$ remain str
 Pure specular ray tracing misses monostatic radar returns unless a ray strikes a facet at exact normal incidence ($\theta_i = 0^\circ$) or completes a retro-reflective multi-bounce corner path. `echo-rf` therefore combines **deterministic Next-Event Estimation (NEE)** at every bounce with **forward specular ray continuation**:
 
 1. **Antenna pattern weighting**: Rays span the azimuth/elevation field of view $(u, v) \in [-0.5, 0.5]^2$ with a Gaussian main-lobe taper $w_{\mathrm{beam}}(u,v) = \exp[-2(u^2 + v^2)]$ normalized by $1/\sqrt{N_{\mathrm{az}} N_{\mathrm{el}}}$ so total integrated power is invariant to ray density.
-2. **NEE monostatic visibility**: At hit point $\mathbf{p}_b$ with outward normal $\hat{\mathbf{n}}_b$, a shadow ray is traced toward the radar $\hat{\mathbf{d}}_{\mathrm{back}} = (\mathbf{r}_{\mathrm{radar}} - \mathbf{p}_b) / R_{\mathrm{back}}$ via `BVH::occluded()`.
+2. **NEE monostatic visibility**: At hit point $`\mathbf{p}_b`$ with outward normal $`\hat{\mathbf{n}}_b`$, a shadow ray is traced toward the radar $`\hat{\mathbf{d}}_{\mathrm{back}} = (\mathbf{r}_{\mathrm{radar}} - \mathbf{p}_b) / R_{\mathrm{back}}`$ via `BVH::occluded()`.
 3. **Two-lobe surface scattering**: Unoccluded hits evaluate a Phong-like coherent retro-reflection lobe plus a diffuse micro-roughness backscatter lobe:
 
 $$w_{\mathrm{scatter}} = g_{\mathrm{rcs}} \left[ (1 - \alpha)\,\max\!\big(0, \hat{\mathbf{r}}_{\mathrm{spec}} \cdot \hat{\mathbf{d}}_{\mathrm{back}}\big)^{24} + \alpha\,\max\!\big(0, \hat{\mathbf{n}}_b \cdot \hat{\mathbf{d}}_{\mathrm{back}}\big) \right]$$
 
-where $\hat{\mathbf{r}}_{\mathrm{spec}} = \hat{\mathbf{d}}_{\mathrm{in}} - 2(\hat{\mathbf{d}}_{\mathrm{in}}\cdot\hat{\mathbf{n}}_b)\hat{\mathbf{n}}_b$. The return weight incorporates round-trip monostatic spreading $1 / R_{\mathrm{eff}}^2$ ($1 / R_{\mathrm{eff}}^4$ in power), with $R_{\mathrm{eff}} = L_{2\mathrm{w}} / 2$.
-4. **Specular bounce continuation**: If $b < B_{\max}$, the ray continues along $\hat{\mathbf{r}}_{\mathrm{spec}}$ with throughput attenuated by $\Gamma_{\perp}(\theta_i)(1 - 0.5\alpha)$, naturally capturing **dihedral ground-wall** ($b=2$) and **trihedral corner-reflector** ($b=3$) retro-reflections.
+where $`\hat{\mathbf{r}}_{\mathrm{spec}} = \hat{\mathbf{d}}_{\mathrm{in}} - 2(\hat{\mathbf{d}}_{\mathrm{in}}\cdot\hat{\mathbf{n}}_b)\hat{\mathbf{n}}_b`$. The return weight incorporates round-trip monostatic spreading $`1 / R_{\mathrm{eff}}^2`$ ($`1 / R_{\mathrm{eff}}^4`$ in power), with $`R_{\mathrm{eff}} = L_{2\mathrm{w}} / 2`$.
+4. **Specular bounce continuation**: If $`b < B_{\max}`$, the ray continues along $`\hat{\mathbf{r}}_{\mathrm{spec}}`$ with throughput attenuated by $`\Gamma_{\perp}(\theta_i)(1 - 0.5\alpha)`$, naturally capturing **dihedral ground-wall** ($b=2$) and **trihedral corner-reflector** ($b=3$) retro-reflections.
 
 ### 2.5 Multi-Bounce Bistatic Doppler Kinematics
 
-Consider an $M$-bounce ray path leaving a stationary monostatic radar at $\mathbf{r}_0$, reflecting sequentially at moving points $\mathbf{p}_1(t), \dots, \mathbf{p}_M(t)$ with instantaneous velocities $\mathbf{v}_1, \dots, \mathbf{v}_M$, and returning to $\mathbf{r}_{M+1} = \mathbf{r}_0$. Let $L_k(t) = \|\mathbf{p}_k(t) - \mathbf{p}_{k-1}(t)\|_2$ and $\hat{\mathbf{d}}_k = (\mathbf{p}_k - \mathbf{p}_{k-1}) / L_k$. Differentiating the total optical path length $L_{\mathrm{tot}}(t) = \sum_{k=1}^{M+1} L_k(t)$ with respect to time gives:
+Consider an $M$-bounce ray path leaving a stationary monostatic radar at $`\mathbf{r}_0`$, reflecting sequentially at moving points $`\mathbf{p}_1(t), \dots, \mathbf{p}_M(t)`$ with instantaneous velocities $`\mathbf{v}_1, \dots, \mathbf{v}_M`$, and returning to $`\mathbf{r}_{M+1} = \mathbf{r}_0`$. Let $`L_k(t) = \|\mathbf{p}_k(t) - \mathbf{p}_{k-1}(t)\|_2`$ and $`\hat{\mathbf{d}}_k = (\mathbf{p}_k - \mathbf{p}_{k-1}) / L_k`$. Differentiating the total optical path length $`L_{\mathrm{tot}}(t) = \sum_{k=1}^{M+1} L_k(t)`$ with respect to time gives:
 
 $$\frac{d L_{\mathrm{tot}}}{dt} = \sum_{k=1}^{M+1} \hat{\mathbf{d}}_k \cdot (\mathbf{v}_k - \mathbf{v}_{k-1}) = \sum_{k=1}^{M} \mathbf{v}_k \cdot \big(\hat{\mathbf{d}}_k - \hat{\mathbf{d}}_{k+1}\big)$$
 
-since $\mathbf{v}_0 = \mathbf{v}_{M+1} = \mathbf{0}$. Equating the instantaneous Doppler shift $f_D = -\frac{1}{\lambda}\frac{d L_{\mathrm{tot}}}{dt}$ to the standard monostatic convention $f_D = -\frac{2 v_{r,\mathrm{eff}}}{\lambda}$ (or $+2 v_{r,\mathrm{eff}}/\lambda$ depending on sign convention; in `echo-rf`, $v_r > 0$ denotes receding path growth $\frac{dR}{dt} > 0$) yields the **exact multi-bounce effective radial velocity**:
+since $`\mathbf{v}_0 = \mathbf{v}_{M+1} = \mathbf{0}`$. Equating the instantaneous Doppler shift $`f_D = -\frac{1}{\lambda}\frac{d L_{\mathrm{tot}}}{dt}`$ to the standard monostatic convention $`f_D = -\frac{2 v_{r,\mathrm{eff}}}{\lambda}`$ (or $`+2 v_{r,\mathrm{eff}}/\lambda`$ depending on sign convention; in `echo-rf`, $v_r > 0$ denotes receding path growth $\frac{dR}{dt} > 0$) yields the **exact multi-bounce effective radial velocity**:
 
 $$v_{r,\mathrm{eff}} = \frac{1}{2} \sum_{k=1}^{M} \mathbf{v}_k \cdot \big(\hat{\mathbf{d}}_{\mathrm{in},k} - \hat{\mathbf{d}}_{\mathrm{out},k}\big)$$
 
-- **Single bounce ($M=1$)**: $\hat{\mathbf{d}}_{\mathrm{out},1} = -\hat{\mathbf{d}}_{\mathrm{in},1} \implies v_{r,\mathrm{eff}} = \mathbf{v}_1 \cdot \hat{\mathbf{d}}_{\mathrm{in},1}$.
-- **Ground-to-target multipath ($M=2$, static ground $\mathbf{v}_1 = \mathbf{0}$, moving target $\mathbf{v}_2$)**: $v_{r,\mathrm{eff}} = \frac{1}{2}\mathbf{v}_2 \cdot (\hat{\mathbf{d}}_{\mathrm{in},2} - \hat{\mathbf{d}}_{\mathrm{back}})$, preserving the full bistatic Doppler shift without artificial $1/M$ dilution.
+- **Single bounce** ($M=1$): $`\hat{\mathbf{d}}_{\mathrm{out},1} = -\hat{\mathbf{d}}_{\mathrm{in},1} \implies v_{r,\mathrm{eff}} = \mathbf{v}_1 \cdot \hat{\mathbf{d}}_{\mathrm{in},1}`$.
+- **Ground-to-target multipath** ($M=2$, static ground $`\mathbf{v}_1 = \mathbf{0}`$, moving target $`\mathbf{v}_2`$): $`v_{r,\mathrm{eff}} = \frac{1}{2}\mathbf{v}_2 \cdot (\hat{\mathbf{d}}_{\mathrm{in},2} - \hat{\mathbf{d}}_{\mathrm{back}})`$, preserving the full bistatic Doppler shift without artificial $1/M$ dilution.
 
 ---
 
@@ -201,13 +201,13 @@ where $\Delta r = R_{\max} / N_{\mathrm{bins}}$ is the range-profile bin spacing
 
 ### 4.2 Coherent Time-Domain Backprojection (TDBP)
 
-Given $N$ aperture positions $\{\mathbf{p}_n\}_{n=1}^{N}$ along a flight trajectory and their complex range-compressed profiles $\{s_n(r)\}_{n=1}^{N}$, **Time-Domain Backprojection** evaluates the exact matched-filter correlation over every reconstruction pixel $\mathbf{x} = (x, y, z_{\mathrm{grid}})$:
+Given $N$ aperture positions $`\{\mathbf{p}_n\}_{n=1}^{N}`$ along a flight trajectory and their complex range-compressed profiles $`\{s_n(r)\}_{n=1}^{N}`$, **Time-Domain Backprojection** evaluates the exact matched-filter correlation over every reconstruction pixel $`\mathbf{x} = (x, y, z_{\mathrm{grid}})`$:
 
 $$I(\mathbf{x}) = \frac{1}{N} \sum_{n=1}^{N} s_n\!\big(R_n(\mathbf{x})\big)\,\exp\!\big(+j k_{2\mathrm{w}} R_n(\mathbf{x})\big), \qquad R_n(\mathbf{x}) = \|\mathbf{x} - \mathbf{p}_n\|_2$$
 
 where $s_n(R_n)$ is evaluated by sub-bin linear interpolation between adjacent range bins $\lfloor R_n / \Delta r \rfloor$ and $\lfloor R_n / \Delta r \rfloor + 1$.
 
-**Why TDBP over Frequency-Domain SAR ($\omega$-$k$ / RDA / PFA)?**
+**Why TDBP over Frequency-Domain SAR ($`\omega\text{-}k`$ / RDA / PFA)?**
 - **Exact hyperbolic range migration**: Frequency-domain algorithms assume a strictly linear, constant-velocity flight track and require Stolt interpolation or secondary range compression. TDBP handles arbitrary 3D UAV trajectories, wide fractional bandwidths ($B / f_c > 50\%$, UWB), and wide integration angles without wavefront-curvature approximations.
 - **Embarrassingly parallel**: Each output pixel/voxel is independent, scaling linearly across CPU cores (`std::jthread`) with contiguous L1/L2 cache reads over `range_profiles`.
 - **Zero-cost progressive snapshots**: Partitioning the sum $\sum_{n=1}^{N}$ into $K$ cumulative sub-apertures updates a single complex accumulator `accum[idx]` in place, generating $K$-frame focusing animations (`snapshots`) with zero redundant pulse evaluations.
@@ -234,8 +234,8 @@ $$\Delta y_p \le \frac{\lambda R_0}{2 W_y} \quad \Longleftrightarrow \quad W_{y,
 
 A subtle but critical numerical artifact arises when applying angular Shooting-and-Bouncing-Rays directly to coherent SAR imaging of extended flat surfaces:
 
-- **Angular SBR (`surface_scatterers == 0`)**: At pulse $n$, ray $(u, v)$ leaves $\mathbf{p}_n$ at a fixed angle relative to boresight and intersects a large flat facet (e.g., ground or roof) at $\mathbf{q}_n$. At pulse $n+1$, the *same* angular ray intersects the facet at a *shifted* coordinate $\mathbf{q}_{n+1} \neq \mathbf{q}_n$. Because the intersection point slides continuously across the surface, the phase history $-k_{2\mathrm{w}}\|\mathbf{q}_n - \mathbf{p}_n\|$ does not correspond to any fixed scatterer's hyperbola and fails to focus coherently.
-- **Fixed-Phase-Center Surface Sampling (`surface_scatterers > 0`)**: Following established coherent ray-SAR methodologies (e.g., *RaySAR* / *CohRaS*), `sample_surface_scatterers()` builds an area-weighted cumulative distribution over `scene.triangles` and draws $M$ spatially fixed 3D scattering centers $\{(\mathbf{q}_m, \hat{\mathbf{n}}_m, \varphi_m)\}_{m=1}^{M}$ once before aperture synthesis, assigning each point an independent uniform micro-roughness phase $\varphi_m \sim \mathcal{U}[0, 2\pi)$. At each pulse $n$, `splat_scatterer_profile()` tests exact geometric visibility from $\mathbf{p}_n$ to $\mathbf{q}_m$ via `BVH::occluded()`, evaluates Fresnel TE reflectivity and incidence weighting, applies Sensitivity Time Control (STC, $\propto 1/\sqrt{R}$) for uniform radiometric swath balance, and splats the coherent echo.
+- **Angular SBR (`surface_scatterers == 0`)**: At pulse $n$, ray $(u, v)$ leaves $`\mathbf{p}_n`$ at a fixed angle relative to boresight and intersects a large flat facet (e.g., ground or roof) at $`\mathbf{q}_n`$. At pulse $n+1$, the *same* angular ray intersects the facet at a *shifted* coordinate $`\mathbf{q}_{n+1} \neq \mathbf{q}_n`$. Because the intersection point slides continuously across the surface, the phase history $`-k_{2\mathrm{w}}\|\mathbf{q}_n - \mathbf{p}_n\|`$ does not correspond to any fixed scatterer's hyperbola and fails to focus coherently.
+- **Fixed-Phase-Center Surface Sampling (`surface_scatterers > 0`)**: Following established coherent ray-SAR methodologies (e.g., *RaySAR* / *CohRaS*), `sample_surface_scatterers()` builds an area-weighted cumulative distribution over `scene.triangles` and draws $M$ spatially fixed 3D scattering centers $`\{(\mathbf{q}_m, \hat{\mathbf{n}}_m, \varphi_m)\}_{m=1}^{M}`$ once before aperture synthesis, assigning each point an independent uniform micro-roughness phase $`\varphi_m \sim \mathcal{U}[0, 2\pi)`$. At each pulse $n$, `splat_scatterer_profile()` tests exact geometric visibility from $`\mathbf{p}_n`$ to $`\mathbf{q}_m`$ via `BVH::occluded()`, evaluates Fresnel TE reflectivity and incidence weighting, applies Sensitivity Time Control (STC, $\propto 1/\sqrt{R}$) for uniform radiometric swath balance, and splats the coherent echo.
 
 ![Airborne UWB Stripmap SAR vs Ground Truth](airfield_comparison.png)
 
@@ -273,7 +273,7 @@ A 1D linear trajectory along the $y$-axis measures slant range $R(y_a) = \sqrt{(
 
 ### 5.2 2D Planar Synthetic Apertures & 3D Voxel Backprojection
 
-Scanning a **2D planar synthetic aperture** $\mathbf{p}_{j,k} = (x_a, y_j, z_k)$ of span $L_y \times L_z$ (`Sar3DConfig`, $N_p = N_{ay} N_{az}$) breaks cylindrical symmetry by varying $z_k$, yielding full 3D voxel localization via Volumetric TDBP (`simulate_sar_3d_backprojection()`):
+Scanning a **2D planar synthetic aperture** $`\mathbf{p}_{j,k} = (x_a, y_j, z_k)`$ of span $L_y \times L_z$ (`Sar3DConfig`, $`N_p = N_{ay} N_{az}`$) breaks cylindrical symmetry by varying $z_k$, yielding full 3D voxel localization via Volumetric TDBP (`simulate_sar_3d_backprojection()`):
 
 $$I(x, y, z) = \frac{1}{N_{ay} N_{az}} \sum_{k=1}^{N_{az}} \sum_{j=1}^{N_{ay}} s_{j,k}\!\big(R_{j,k}(x,y,z)\big)\,\exp\!\big(+j k_{2\mathrm{w}} R_{j,k}(x,y,z)\big)$$
 
