@@ -4,6 +4,7 @@
 #include "echo_rf/image.hpp"
 #include "echo_rf/rf_physics.hpp"
 #include "echo_rf/sar.hpp"
+#include "echo_rf/tracker.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -604,6 +605,157 @@ static void test_obj_cfar_polsar_and_micro_doppler() {
     std::printf("[PASS] test_obj_cfar_polsar_and_micro_doppler\n");
 }
 
+static void test_kalman_tracker_and_occlusion() {
+    // 1. Synthetic constant-velocity Kalman filtering + 5-frame occlusion coasting + clutter rejection
+    {
+        TrackerConfig cfg{};
+        cfg.sigma_accel_mps2 = 0.5f;
+        cfg.sigma_range_m    = 0.50f;
+        cfg.sigma_vel_mps    = 0.60f;
+        cfg.confirm_hits     = 3;
+        cfg.max_coast_frames = 8;
+        cfg.min_abs_vel_mps  = 1.0f;
+
+        RangeDopplerTracker tracker(cfg);
+        std::mt19937 rng(0x5A11A0u);
+        std::normal_distribution<float> nr(0.0f, 0.50f);
+        std::normal_distribution<float> nv(0.0f, 0.60f);
+
+        const float dt = 0.1f;
+        uint32_t track_id = 0;
+        double sum_sq_raw = 0.0;
+        double sum_sq_kf  = 0.0;
+        int eval_count = 0;
+
+        for (int f = 0; f < 40; ++f) {
+            const float t = static_cast<float>(f) * dt;
+            const float true_r = 15.0f + 8.0f * t;
+            const float true_v = 8.0f;
+
+            std::vector<DetectedTarget> dets;
+            // Static clutter at v = 0 must be ignored
+            dets.push_back(DetectedTarget{12.0f, 0.0f, -15.0f, 30, 32});
+            // Occlusion dropout for frames 20..24 (5 consecutive frames)
+            const bool occluded = (f >= 20 && f <= 24);
+            if (!occluded) {
+                const float mr = true_r + nr(rng);
+                const float mv = true_v + nv(rng);
+                dets.push_back(DetectedTarget{mr, mv, -10.0f, 0, 0});
+                tracker.step(dt, dets);
+                const auto conf = tracker.confirmed_tracks();
+                if (f >= 5) {
+                    CHECK(conf.size() == 1, "Synthetic tracker maintains single confirmed track");
+                    if (track_id == 0) track_id = conf[0].id;
+                    CHECK(conf[0].id == track_id, "Synthetic track preserves ID after occlusion");
+                    sum_sq_raw += static_cast<double>((mr - true_r) * (mr - true_r));
+                    sum_sq_kf  += static_cast<double>((conf[0].range_m - true_r) * (conf[0].range_m - true_r));
+                    ++eval_count;
+                }
+            } else {
+                tracker.step(dt, dets);
+                const auto conf = tracker.confirmed_tracks();
+                CHECK(conf.size() == 1 && conf[0].id == track_id, "Track coasts through 5-frame occlusion");
+                CHECK(conf[0].missed_frames == static_cast<uint32_t>(f - 19), "Missed-frame counter accurate");
+                CHECK(std::abs(conf[0].range_m - true_r) < 1.0f, "Coasted range prediction stays accurate");
+            }
+        }
+        const double rmse_raw = std::sqrt(sum_sq_raw / static_cast<double>(eval_count));
+        const double rmse_kf  = std::sqrt(sum_sq_kf / static_cast<double>(eval_count));
+        CHECK(rmse_kf < rmse_raw, "Kalman filter reduces range RMSE below raw noisy measurements");
+    }
+
+    // 2. Closed-loop 77 GHz BVH -> FMCW -> CA-CFAR -> Kalman tracker with real BVH occlusion
+    {
+        FmcwConfig fcfg{};
+        fcfg.carrier_hz   = 77.0e9f;
+        fcfg.bandwidth_hz = 375.0e6f; // dR = 0.40 m, Rmax = 51.2 m
+        fcfg.chirp_s      = 40.0e-6f;
+        fcfg.num_samples  = 256;
+        fcfg.num_chirps   = 64;
+        fcfg.noise_std    = 2e-7f;
+
+        TraceConfig tcfg{};
+        tcfg.radar_pos   = {0.0f, 0.0f, 0.8f};
+        tcfg.boresight   = {1.0f, 0.0f, 0.0f};
+        tcfg.fov_az_rad  = 0.7f;
+        tcfg.fov_el_rad  = 0.35f;
+        tcfg.rays_az     = 96;
+        tcfg.rays_el     = 48;
+        tcfg.max_bounces = 1;
+        tcfg.freq_hz     = fcfg.carrier_hz;
+
+        CfarConfig cfar{};
+        cfar.guard_r      = 2;
+        cfar.guard_d      = 1;
+        cfar.train_r      = 5;
+        cfar.train_d      = 3;
+        cfar.threshold_db = 13.0f;
+        cfar.max_targets  = 8;
+
+        TrackerConfig trcfg{};
+        trcfg.sigma_accel_mps2 = 2.0f;
+        trcfg.sigma_range_m    = fcfg.range_res_m();
+        trcfg.sigma_vel_mps    = fcfg.vel_res_mps();
+        trcfg.confirm_hits     = 3;
+        trcfg.max_coast_frames = 10;
+        trcfg.min_abs_vel_mps  = 1.5f;
+
+        RangeDopplerTracker tracker(trcfg);
+        const float dt = 0.08f;
+        uint32_t uav_track_id = 0;
+        int coasted_frames = 0;
+        bool reacquired_after_occlusion = false;
+
+        for (int f = 0; f < 24; ++f) {
+            const float t = static_cast<float>(f) * dt;
+            Scene scene;
+            const uint32_t metal    = scene.add_material(Material::metal(0.35f, 2.0f));
+            const uint32_t concrete = scene.add_material(Material::concrete(5.3f, 0.35f));
+
+            // Static concrete occluder wall blocking y in [-0.6, 1.4] at x = 18 m
+            scene.add_box({18.0f, 0.4f, 1.2f}, {1.6f, 2.0f, 4.0f}, concrete, {0.0f, 0.0f, 0.0f});
+
+            // Approaching UAV: starts clear of wall shadow (y=5.2m), crosses behind wall, then emerges
+            const Vec3 uav_pos{34.0f - 6.0f * t, 5.2f - 4.2f * t, 1.4f};
+            const Vec3 uav_vel{-6.0f, -4.2f, 0.0f};
+            scene.add_sphere(uav_pos, 0.75f, 10, 14, metal, uav_vel);
+
+            BVH bvh;
+            bvh.build(scene.triangles);
+
+            const auto rets = trace_radar_echoes(bvh, scene, tcfg);
+            const auto iq   = synthesize_fmcw_iq(rets, fcfg, static_cast<uint64_t>(100 + f));
+            const auto rd   = process_range_doppler(iq, fcfg);
+            const auto dets = detect_rd_cfar(rd, cfar);
+            tracker.step(dt, dets);
+
+            const auto conf = tracker.confirmed_tracks();
+            if (f >= 4) {
+                CHECK(!conf.empty(), "Closed-loop radar tracker confirmed UAV track");
+                const Track* uav_tr = nullptr;
+                for (const auto& tr : conf) {
+                    if (tr.vel_mps < -3.0f) { uav_tr = &tr; break; }
+                }
+                CHECK(uav_tr != nullptr, "Approaching UAV track present");
+                if (uav_track_id == 0) {
+                    uav_track_id = uav_tr->id;
+                } else {
+                    CHECK(uav_tr->id == uav_track_id, "UAV kept continuous track ID across BVH occlusion");
+                }
+                if (uav_tr->missed_frames > 0) {
+                    ++coasted_frames;
+                } else if (coasted_frames > 0) {
+                    reacquired_after_occlusion = true;
+                }
+            }
+        }
+        CHECK(coasted_frames >= 2, "UAV actually occluded by BVH wall and coasted");
+        CHECK(reacquired_after_occlusion, "UAV re-acquired with same ID after emerging from BVH wall");
+        std::printf("[PASS] test_kalman_tracker_and_occlusion (coasted=%d frames, ID=%u continuous)\n",
+                    coasted_frames, uav_track_id);
+    }
+}
+
 int main() {
     test_bvh_parity();
     test_friis_and_two_ray();
@@ -614,6 +766,7 @@ int main() {
     test_ppm_and_ply_export();
     test_box_normals_and_scatterer_sar();
     test_obj_cfar_polsar_and_micro_doppler();
+    test_kalman_tracker_and_occlusion();
     std::printf("ALL ECHO-RF ANALYTICAL & PHYSICS GATES PASSED\n");
     return 0;
 }

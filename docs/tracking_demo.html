@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>echo-rf — Multi-Target Kalman Tracking over CA-CFAR</title>
+<style>
+  :root { --bg: #0f1117; --panel: #161922; --ink: #e5e8f0; --muted: #8a919c; --border: #282d3b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: "IBM Plex Mono", ui-monospace, monospace; padding: 24px; max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 16px; margin-bottom: 6px; }
+  p { font-size: 12px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); padding: 14px 16px; }
+  .card h2 { font-size: 13px; margin-bottom: 10px; color: var(--ink); }
+  canvas { width: 100%; height: 280px; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 11px; color: var(--muted); margin-top: 10px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>echo-rf // 77 GHz FMCW -> 2D CA-CFAR -> Constant-Velocity Kalman Tracker</h1>
+<p>Closed-loop dynamic BVH ray tracing (40 frames, dt = 0.06 s): receding car + approaching UAV passing behind a concrete occluder wall (shaded band). Confirmed Kalman tracks coast smoothly through BVH occlusion and re-acquire with continuous Track IDs.</p>
+<div class="grid">
+  <div class="card">
+    <h2>Slant Range vs Time [m]</h2>
+    <canvas id="cvRange" width="980" height="280"></canvas>
+  </div>
+  <div class="card">
+    <h2>Radial Velocity vs Time [m/s]</h2>
+    <canvas id="cvVel" width="980" height="280"></canvas>
+  </div>
+</div>
+<div class="legend">
+  <span><span class="swatch" style="background:#5a6275"></span>Ground Truth (dashed)</span>
+  <span><span class="swatch" style="background:#f59e0b"></span>Raw 2D CA-CFAR detections</span>
+  <span><span class="swatch" style="background:#7aa2f7"></span>Confirmed Kalman Track (Car)</span>
+  <span><span class="swatch" style="background:#34d399"></span>Confirmed Kalman Track (UAV)</span>
+  <span><span class="swatch" style="background:rgba(248,113,113,0.22)"></span>BVH Occlusion Window</span>
+</div>
+<script>
+const frames = [
+{t:0,cr:12.9236,cv:8.42643,ur:35.4192,uv:-6.53883,occ:0,dets:[[12.7911,8.36475],[17.1881,0],[11.9917,0]],tr:[]},
+{t:0.06,cr:13.4305,cv:8.47024,ur:35.0273,uv:-6.5229,occ:0,dets:[[17.1881,0],[13.1909,8.36475],[11.9917,0],[34.3762,-6.84388]],tr:[]},
+{t:0.12,cr:13.94,cv:8.50935,ur:34.6365,uv:-6.50644,occ:0,dets:[[13.9903,8.36475],[17.1881,0],[11.9917,0],[33.9765,-6.84388]],tr:[[1,13.8268,8.37891,0]]},
+{t:0.18,cr:14.4516,cv:8.54439,ur:34.2466,uv:-6.48941,occ:0,dets:[[17.1881,0],[14.7898,8.36475],[11.9917,0],[33.5768,-6.84388]],tr:[[1,14.4476,8.41245,0],[2,33.5659,-6.84232,0]]},
+{t:0.24,cr:14.9652,cv:8.57589,ur:33.8577,uv:-6.47178,occ:0,dets:[[14.7898,8.36475],[17.1881,0],[11.9917,0],[33.177,-6.08345]],tr:[[1,14.917,8.3877,0],[2,33.178,-6.63792,0]]},
+{t:0.3,cr:15.4806,cv:8.6043,ur:33.47,uv:-6.45354,occ:1,dets:[[17.1881,0],[11.9917,0],[15.5892,8.36475]],tr:[[1,15.4501,8.3985,0],[2,32.7797,-6.63792,1]]},
+{t:0.36,cr:15.9977,cv:8.63,ur:33.0833,uv:-6.43466,occ:0,dets:[[17.1881,0],[11.9917,0],[15.9889,8.36475],[32.3776,-6.08345]],tr:[[1,15.9587,8.39575,0],[2,32.3994,-6.50796,0]]},
+{t:0.42,cr:16.5162,cv:8.65333,ur:32.6978,uv:-6.4151,occ:1,dets:[[17.1881,0],[11.9917,0],[16.7884,8.36475]],tr:[[1,16.5087,8.42189,0],[2,32.009,-6.50796,1]]},
+{t:0.48,cr:17.036,cv:8.67455,ur:32.3135,uv:-6.39484,occ:1,dets:[[17.1881,8.36475],[17.1881,0],[11.9917,0]],tr:[[1,17.0356,8.42999,0],[2,31.6185,-6.50796,2]]},
+{t:0.54,cr:17.5571,cv:8.69392,ur:31.9305,uv:-6.37385,occ:0,dets:[[17.1881,0],[11.9917,0],[17.1881,9.12518],[31.1784,-6.08345]],tr:[[1,17.5164,8.49957,0],[2,31.2384,-6.42128,0]]},
+{t:0.6,cr:18.0793,cv:8.71164,ur:31.5487,uv:-6.35209,occ:0,dets:[[17.9875,9.12518],[17.1881,0],[11.9917,0],[30.7787,-6.08345]],tr:[[1,18.0393,8.58712,0],[2,30.8533,-6.36751,0]]},
+{t:0.66,cr:18.6025,cv:8.72788,ur:31.1682,uv:-6.32952,occ:0,dets:[[17.1881,0],[11.9917,0],[18.3873,9.12518],[30.379,-6.08345]],tr:[[1,18.5508,8.64678,0],[2,30.4665,-6.33084,0]]},
+{t:0.72,cr:19.1266,cv:8.7428,ur:30.7892,uv:-6.30611,occ:1,dets:[[17.1881,0],[11.9917,0],[19.1867,9.12518]],tr:[[1,19.0962,8.72608,0],[2,30.0866,-6.33084,1]]},
+{t:0.78,cr:19.6516,cv:8.75655,ur:30.4115,uv:-6.28183,occ:0,dets:[[17.1881,0],[11.9917,0],[19.5864,9.12518],[29.9792,-6.08345]],tr:[[1,19.6278,8.77779,0],[2,29.7618,-6.24679,0]]},
+{t:0.84,cr:20.1774,cv:8.76924,ur:30.0354,uv:-6.25662,occ:1,dets:[[17.1881,0],[11.9917,0],[19.9862,9.12518]],tr:[[1,20.147,8.80748,0],[2,29.387,-6.24679,1]]},
+{t:0.9,cr:20.7039,cv:8.78097,ur:29.6607,uv:-6.23046,occ:1,dets:[[20.7856,9.12518],[17.1881,0],[11.9917,0]],tr:[[1,20.6962,8.86238,0],[2,29.0122,-6.24679,2]]},
+{t:0.96,cr:21.2311,cv:8.79184,ur:29.2877,uv:-6.20328,occ:1,dets:[[21.1853,9.12518],[17.1881,0],[11.9917,0]],tr:[[1,21.2314,8.89323,0],[2,28.6374,-6.24679,3]]},
+{t:1.02,cr:21.7589,cv:8.80193,ur:28.9164,uv:-6.17505,occ:1,dets:[[17.1881,0],[11.9917,0],[21.5851,9.12518]],tr:[[1,21.7539,8.90485,0],[2,28.2626,-6.24679,4]]},
+{t:1.08,cr:22.2873,cv:8.81131,ur:28.5467,uv:-6.14571,occ:1,dets:[[17.1881,0],[11.9917,0],[22.3845,9.12518]],tr:[[1,22.3044,8.94477,0],[2,27.8878,-6.24679,5]]},
+{t:1.14,cr:22.8162,cv:8.82004,ur:28.1789,uv:-6.11521,occ:1,dets:[[17.1881,0],[11.9917,0],[22.7842,9.12518]],tr:[[1,22.8409,8.96257,0],[2,27.513,-6.24679,6]]},
+{t:1.2,cr:23.3457,cv:8.82819,ur:27.8129,uv:-6.0835,occ:1,dets:[[17.1881,0],[11.9917,0],[23.1839,9.12518]],tr:[[1,23.3644,8.9628,0],[2,27.1381,-6.24679,7]]},
+{t:1.26,cr:23.8756,cv:8.8358,ur:27.4489,uv:-6.05051,occ:1,dets:[[17.1881,0],[11.9917,0],[23.5837,9.12518]],tr:[[1,23.8759,8.94925,0],[2,26.7633,-6.24679,8]]},
+{t:1.32,cr:24.406,cv:8.84293,ur:27.0869,uv:-6.01619,occ:1,dets:[[17.1881,0],[11.9917,0],[24.3831,9.12518]],tr:[[1,24.4153,8.96924,0],[2,26.3885,-6.24679,9]]},
+{t:1.38,cr:24.9367,cv:8.8496,ur:26.727,uv:-5.98047,occ:1,dets:[[24.7828,9.12518],[17.1881,0],[11.9917,0]],tr:[[1,24.9416,8.97096,0],[2,26.0137,-6.24679,10]]},
+{t:1.44,cr:25.4679,cv:8.85586,ur:26.3693,uv:-5.94328,occ:1,dets:[[17.1881,0],[25.5823,9.12518],[11.9917,0]],tr:[[1,25.4946,9.00265,0],[2,25.6389,-6.24679,11]]},
+{t:1.5,cr:25.9994,cv:8.86174,ur:26.0138,uv:-5.90455,occ:0,dets:[[17.1881,0],[11.9917,0],[25.982,9.12518],[25.5823,-6.08345]],tr:[[1,26.0334,9.01295,0],[2,25.4139,-6.08072,0]]},
+{t:1.56,cr:26.5313,cv:8.86726,ur:25.6608,uv:-5.8642,occ:0,dets:[[17.1881,0],[11.9917,0],[26.3817,9.12518],[25.1826,-6.08345]],tr:[[1,26.5589,9.00636,0],[2,25.0885,-6.04793,0]]},
+{t:1.62,cr:27.0635,cv:8.87247,ur:25.3102,uv:-5.82217,occ:0,dets:[[17.1881,0],[11.9917,0],[24.7828,-6.08345],[27.1812,9.12518]],tr:[[1,27.1109,9.0311,0],[2,24.7373,-6.0432,0]]},
+{t:1.68,cr:27.596,cv:8.87738,ur:24.9621,uv:-5.77835,occ:0,dets:[[17.1881,0],[11.9917,0],[27.5809,9.12518],[24.3831,-6.08345]],tr:[[1,27.6487,9.03548,0],[2,24.3747,-6.04803,0]]},
+{t:1.74,cr:28.1288,cv:8.88201,ur:24.6168,uv:-5.73267,occ:0,dets:[[17.1881,0],[11.9917,0],[28.3804,9.12518],[23.9834,-5.32302]],tr:[[1,28.2119,9.06837,0],[2,24.033,-5.9472,0]]},
+{t:1.8,cr:28.6618,cv:8.88639,ur:24.2743,uv:-5.68503,occ:0,dets:[[17.1881,0],[11.9917,0],[28.7801,9.12518],[23.5837,-6.08345]],tr:[[1,28.7601,9.07852,0],[2,23.6572,-5.97724,0]]},
+{t:1.86,cr:29.1951,cv:8.89052,ur:23.9346,uv:-5.63535,occ:0,dets:[[17.1881,0],[11.9917,0],[29.1798,9.12518],[23.5837,-6.08345]],tr:[[1,29.2942,9.07072,0],[2,23.3361,-5.96006,0]]},
+{t:1.92,cr:29.7287,cv:8.89444,ur:23.5981,uv:-5.58351,occ:0,dets:[[17.1881,0],[11.9917,0],[23.1839,-5.32302],[29.5795,9.12518]],tr:[[1,29.8151,9.04902,0],[2,23.0248,-5.8513,0]]},
+{t:1.98,cr:30.2625,cv:8.89815,ur:23.2647,uv:-5.52942,occ:0,dets:[[17.1881,0],[11.9917,0],[22.7842,-5.32302]],tr:[[1,30.358,9.04902,1],[2,22.7029,-5.76826,0]]},
+{t:2.04,cr:30.7965,cv:8.90167,ur:22.9346,uv:-5.47296,occ:0,dets:[[17.1881,0],[11.9917,0],[22.3845,-5.32302]],tr:[[1,30.901,9.04902,2],[2,22.373,-5.70546,0]]},
+{t:2.1,cr:31.3307,cv:8.90502,ur:22.608,uv:-5.41402,occ:0,dets:[[21.9848,-5.32302],[17.1881,0],[11.9917,0],[31.1784,9.12518]],tr:[[1,31.4139,9.0188,0],[2,22.0364,-5.65892,0]]},
+{t:2.16,cr:31.8651,cv:8.90819,ur:22.285,uv:-5.35249,occ:0,dets:[[17.1881,0],[11.9917,0],[21.5851,-5.32302],[31.9779,9.12518]],tr:[[1,31.9621,9.03824,0],[2,21.6942,-5.62561,0]]},
+{t:2.22,cr:32.3996,cv:8.91121,ur:21.9657,uv:-5.28824,occ:0,dets:[[17.1881,0],[21.1853,-5.32302],[11.9917,0],[32.3776,9.12518]],tr:[[1,32.4928,9.03338,0],[2,21.347,-5.60313,0]]},
+{t:2.28,cr:32.9344,cv:8.91408,ur:21.6504,uv:-5.22115,occ:0,dets:[[17.1881,0],[11.9917,0],[20.7856,-5.32302],[32.7773,9.12518]],tr:[[1,33.0087,9.01281,0],[2,20.9953,-5.5895,0]]},
+{t:2.34,cr:33.4693,cv:8.91682,ur:21.3392,uv:-5.15107,occ:0,dets:[[17.1881,0],[11.9917,0],[20.7856,-5.32302],[33.5768,9.12518]],tr:[[1,33.5563,9.0315,0],[2,20.6807,-5.54067,0]]}
+];
+function drawChart(id, yMin, yMax, yLabel, getCar, getUav, getDet, getTr) {
+  const cv = document.getElementById(id), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, pad = {l: 54, r: 18, t: 14, b: 28};
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const tMax = frames[frames.length - 1].t;
+  const sx = t => pad.l + (t / tMax) * pw;
+  const sy = y => pad.t + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+  ctx.fillStyle = '#0f1117'; ctx.fillRect(0, 0, W, H);
+
+  // Occlusion band
+  ctx.fillStyle = 'rgba(248, 113, 113, 0.14)';
+  for (let i = 0; i < frames.length; ++i) {
+    if (!frames[i].occ) continue;
+    const x0 = sx(frames[i].t), x1 = i + 1 < frames.length ? sx(frames[i + 1].t) : x0 + pw / frames.length;
+    ctx.fillRect(x0, pad.t, x1 - x0, ph);
+  }
+
+  // Grid lines
+  ctx.strokeStyle = '#222634'; ctx.lineWidth = 1; ctx.font = '11px monospace'; ctx.fillStyle = '#8a919c';
+  for (let k = 0; k <= 4; ++k) {
+    const yv = yMin + (yMax - yMin) * k / 4, py = sy(yv);
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke();
+    ctx.fillText(yv.toFixed(0), 8, py + 4);
+  }
+  for (let k = 0; k <= 4; ++k) {
+    const tv = tMax * k / 4, px = sx(tv);
+    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+    ctx.fillText(tv.toFixed(1) + 's', px - 12, H - 8);
+  }
+
+  // Ground truth dashed
+  function drawTruth(fn) {
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    frames.forEach((f, i) => { const x = sx(f.t), y = sy(fn(f)); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke(); ctx.restore();
+  }
+  drawTruth(getCar); drawTruth(getUav);
+
+  // Raw CA-CFAR detections
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
+  frames.forEach(f => f.dets.forEach(d => {
+    const y = getDet(d); if (y < yMin || y > yMax) return;
+    ctx.beginPath(); ctx.arc(sx(f.t), sy(y), 3, 0, Math.PI * 2); ctx.fill();
+  }));
+
+  // Confirmed tracks grouped by ID
+  const byId = new Map();
+  frames.forEach(f => f.tr.forEach(tr => {
+    if (!byId.has(tr[0])) byId.set(tr[0], []);
+    byId.get(tr[0]).push({t: f.t, y: getTr(tr), coast: tr[3] > 0, v: tr[2]});
+  }));
+  byId.forEach(pts => {
+    const isCar = pts[0].v > 0;
+    ctx.strokeStyle = isCar ? '#7aa2f7' : '#34d399';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    pts.forEach((p, i) => { const x = sx(p.t), y = sy(p.y); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke();
+    pts.forEach(p => {
+      if (p.coast) {
+        ctx.fillStyle = '#f87171';
+        ctx.beginPath(); ctx.arc(sx(p.t), sy(p.y), 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  });
+}
+drawChart('cvRange', 10, 42, 'm', f => f.cr, f => f.ur, d => d[0], tr => tr[1]);
+drawChart('cvVel', -14, 14, 'm/s', f => f.cv, f => f.uv, d => d[1], tr => tr[2]);
+</script>
+</body>
+</html>

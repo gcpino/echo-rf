@@ -2,7 +2,7 @@
 
 A data-oriented **C++20** electromagnetic ray-tracing and radar signal simulator featuring a **32-byte cache-aligned SAH BVH**, coherent multi-bounce RF physics (Fresnel reflection, Friis path loss, phase, Doppler), and three full radar DSP pipelines:
 
-- **FMCW Range-Doppler & Micro-Doppler Radar** (coherent I/Q beat-signal synthesis, 2D Hann-windowed FFT, 2D CA-CFAR + circular-wrap target detection, and STFT Micro-Doppler rotor spectrograms)
+- **FMCW Range-Doppler, Micro-Doppler & Multi-Target Kalman Tracking** (coherent I/Q beat-signal synthesis, 2D Hann-windowed FFT, 2D CA-CFAR, STFT Micro-Doppler spectrograms, and a 2D Constant-Velocity Kalman tracker with Mahalanobis gating, GNN association, and coasting through BVH occlusions — [`docs/tracking_demo.html`](docs/tracking_demo.html))
 - **2D Stripmap, Ground-Mapping & Polarimetric SAR** (angular SBR or fixed-phase-center scatterers with BVH shadow rays, complex TE/TM Fresnel + Bragg/SPM rough-surface scattering, Pauli RGB PolSAR decomposition, and progressive aperture focusing)
 - **3D Volumetric SAR & Interactive Viewer** (2D planar synthetic aperture → OpenMP-accelerated 3D voxel Backprojection → ASCII `.ply` point cloud, orthogonal MIP heatmaps, and browser-based [`docs/sar3d_viewer.html`](docs/sar3d_viewer.html))
 - **Built-in Wavefront `.obj` Mesh Loader** (`Scene::load_obj()` supporting quads/n-gons, `v/vt/vn`, and negative indices)
@@ -68,6 +68,7 @@ External Wavefront `.obj` mesh scans via `Scene::load_obj()` (Utah Teapot, Cow, 
 [PASS] test_ppm_and_ply_export
 [PASS] test_box_normals_and_scatterer_sar
 [PASS] test_obj_cfar_polsar_and_micro_doppler
+[PASS] test_kalman_tracker_and_occlusion (coasted=9 frames, ID=1 continuous)
 ALL ECHO-RF ANALYTICAL & PHYSICS GATES PASSED
 ```
 
@@ -90,12 +91,13 @@ ctest --test-dir build --output-on-failure
 ./build/airfield_sar_demo output
 ./build/polsar_microdoppler_demo output
 ./build/obj_sar_demo path/to/mesh.obj output/mesh
+./build/tracking_demo docs/tracking_demo.html
 ```
 
 ## Repository Layout
 
-- `include/echo_rf/` — Public C++20 headers (`math.hpp`, `geometry.hpp`, `bvh.hpp`, `rf_physics.hpp`, `dsp.hpp`, `fmcw.hpp`, `sar.hpp`, `image.hpp`)
-- `src/` — Flat SAH BVH, RF physics ray tracer, pluggable FFT/DSP, FMCW Range-Doppler, 2D/3D SAR Backprojection, and Inferno PPM/PLY writers
+- `include/echo_rf/` — Public C++20 headers (`math.hpp`, `geometry.hpp`, `bvh.hpp`, `rf_physics.hpp`, `dsp.hpp`, `fmcw.hpp`, `tracker.hpp`, `sar.hpp`, `image.hpp`)
+- `src/` — Flat SAH BVH, RF physics ray tracer, pluggable FFT/DSP, FMCW Range-Doppler, 2D Kalman tracker, 2D/3D SAR Backprojection, and Inferno PPM/PLY writers
 - `tests/test_physics.cpp` — BVH parity, Friis + Two-Ray Ground Reflection, FMCW, 2D/3D SAR, occlusion, nadir, multi-bounce Doppler, and PPM/PLY export gates
 - `bench/bench_echo_rf.cpp` — Brute-force vs 1T/MT SAH BVH throughput benchmark
 - `examples/` — `fmcw_demo.cpp`, `sar_demo.cpp`, `sar3d_demo.cpp`, `airfield_sar_demo.cpp`, `polsar_microdoppler_demo.cpp`, and `obj_sar_demo.cpp`

@@ -24,6 +24,7 @@ add_library(echo_rf STATIC
     src/rf_physics.cpp
     src/dsp.cpp
     src/fmcw.cpp
+    src/tracker.cpp
     src/sar.cpp
     src/image.cpp
 )
@@ -80,3 +81,6 @@ target_link_libraries(polsar_microdoppler_demo PRIVATE echo_rf)
 
 add_executable(obj_sar_demo examples/obj_sar_demo.cpp)
 target_link_libraries(obj_sar_demo PRIVATE echo_rf)
+
+add_executable(tracking_demo examples/tracking_demo.cpp)
+target_link_libraries(tracking_demo PRIVATE echo_rf)
