@@ -6,6 +6,7 @@
 
 #if defined(ECHO_RF_HAS_FFTW3F)
 #include <fftw3.h>
+#include <mutex>
 #endif
 
 namespace echo_rf {
@@ -17,15 +18,23 @@ void fft_1d(std::span<Complex> buf) {
     }
 
 #if defined(ECHO_RF_HAS_FFTW3F)
-    fftwf_plan plan = fftwf_plan_dft_1d(
-        static_cast<int>(n),
-        reinterpret_cast<fftwf_complex*>(buf.data()),
-        reinterpret_cast<fftwf_complex*>(buf.data()),
-        FFTW_FORWARD,
-        FFTW_ESTIMATE
-    );
+    static std::mutex plan_mtx;
+    fftwf_plan plan = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(plan_mtx);
+        plan = fftwf_plan_dft_1d(
+            static_cast<int>(n),
+            reinterpret_cast<fftwf_complex*>(buf.data()),
+            reinterpret_cast<fftwf_complex*>(buf.data()),
+            FFTW_FORWARD,
+            FFTW_ESTIMATE
+        );
+    }
     fftwf_execute(plan);
-    fftwf_destroy_plan(plan);
+    {
+        std::lock_guard<std::mutex> lock(plan_mtx);
+        fftwf_destroy_plan(plan);
+    }
 #else
     // Bit-reversal permutation
     for (size_t i = 1, j = 0; i < n; ++i) {

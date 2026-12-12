@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <random>
 #include <string>
@@ -392,8 +393,8 @@ static void test_occlusion_multibounce_and_edge_cases() {
 }
 
 static void test_ppm_and_ply_export() {
-    const std::string ppm_path = "/tmp/echo_rf_test_heatmap.ppm";
-    const std::string ply_path = "/tmp/echo_rf_test_volume.ply";
+    const std::string ppm_path = (std::filesystem::temp_directory_path() / "echo_rf_test_heatmap.ppm").string();
+    const std::string ply_path = (std::filesystem::temp_directory_path() / "echo_rf_test_volume.ply").string();
 
     const std::vector<float> img(16, -40.0f);
     CHECK(write_heatmap_ppm(ppm_path, img, 4, 4, 45.0f), "write_heatmap_ppm succeeds");
@@ -477,7 +478,7 @@ static void test_box_normals_and_scatterer_sar() {
         SarVolume bad_vol{};
         bad_vol.nx = 4; bad_vol.ny = 4; bad_vol.nz = 4;
         bad_vol.power_db.assign(8, 0.0f);
-        CHECK(write_sar_volume_ply("/tmp/echo_rf_should_not_exist.ply", bad_vol) == 0,
+        CHECK(write_sar_volume_ply((std::filesystem::temp_directory_path() / "echo_rf_should_not_exist.ply").string(), bad_vol) == 0,
               "write_sar_volume_ply rejects undersized power_db");
     }
 
@@ -487,7 +488,7 @@ static void test_box_normals_and_scatterer_sar() {
 static void test_obj_cfar_polsar_and_micro_doppler() {
     // 1. Wavefront .obj loader (quads, v/vt/vn syntax, negative indices, scale & offset)
     {
-        const std::string obj_path = "/tmp/echo_rf_test_mesh.obj";
+        const std::string obj_path = (std::filesystem::temp_directory_path() / "echo_rf_test_mesh.obj").string();
         {
             std::ofstream f(obj_path);
             f << "# indented vertices + valid quad + negative-index tri + corrupt face\n"
@@ -574,7 +575,7 @@ static void test_obj_cfar_polsar_and_micro_doppler() {
         cfg.surface_scatterers = 512;
 
         const auto pol = simulate_polsar_backprojection(bvh, scene, cfg);
-        const std::string ppath = "/tmp/echo_rf_test_pauli.ppm";
+        const std::string ppath = (std::filesystem::temp_directory_path() / "echo_rf_test_pauli.ppm").string();
         CHECK(write_pauli_ppm(ppath, pol, 38.0f), "write_pauli_ppm succeeds");
         std::remove(ppath.c_str());
     }

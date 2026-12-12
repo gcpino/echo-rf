@@ -126,7 +126,9 @@ void BVH::subdivide(uint32_t node_idx, uint32_t depth, std::vector<Vec3>& centro
 
         for (uint32_t i = 0; i < count; ++i) {
             const uint32_t idx = first + i;
-            int bin_idx = static_cast<int>((centroids[idx][axis] - bmin) * scale);
+            const float pos = (centroids[idx][axis] - bmin) * scale;
+            if (!std::isfinite(pos)) continue;
+            int bin_idx = static_cast<int>(pos);
             bin_idx = std::clamp(bin_idx, 0, kSahBins - 1);
             bins[static_cast<size_t>(bin_idx)].count++;
             bins[static_cast<size_t>(bin_idx)].bounds.expand(tris_[idx].bounds());

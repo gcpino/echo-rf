@@ -18,6 +18,7 @@ Complex fresnel_te(float cos_theta_i, const Material& mat, float freq_hz) noexce
     const Complex root = std::sqrt(eps_c - Complex{sin2_i, 0.0f});
     const Complex num  = Complex{cos_theta_i, 0.0f} - root;
     const Complex den  = Complex{cos_theta_i, 0.0f} + root;
+    if (std::norm(den) < 1e-24f) return {0.0f, 0.0f};
     return num / den;
 }
 
@@ -32,7 +33,9 @@ Complex fresnel_tm(float cos_theta_i, const Material& mat, float freq_hz) noexce
     const float sin2_i = 1.0f - cos_theta_i * cos_theta_i;
     const Complex root = std::sqrt(eps_c - Complex{sin2_i, 0.0f});
     const Complex ec_c = eps_c * cos_theta_i;
-    return (ec_c - root) / (ec_c + root);
+    const Complex den  = ec_c + root;
+    if (std::norm(den) < 1e-24f) return {0.0f, 0.0f};
+    return (ec_c - root) / den;
 }
 
 Complex bragg_hh(float cos_theta_i, const Material& mat, float freq_hz) noexcept {
@@ -45,6 +48,7 @@ Complex bragg_hh(float cos_theta_i, const Material& mat, float freq_hz) noexcept
     const float sin2_i = 1.0f - cos_theta_i * cos_theta_i;
     const Complex root = std::sqrt(eps_c - Complex{sin2_i, 0.0f});
     const Complex den  = Complex{cos_theta_i, 0.0f} + root;
+    if (std::norm(den) < 1e-24f) return {0.0f, 0.0f};
     return (eps_c - Complex{1.0f, 0.0f}) / (den * den);
 }
 
@@ -60,6 +64,7 @@ Complex bragg_vv(float cos_theta_i, const Material& mat, float freq_hz) noexcept
     const Complex num  = (eps_c - Complex{1.0f, 0.0f}) *
                          ((eps_c - Complex{1.0f, 0.0f}) * sin2_i + eps_c);
     const Complex den  = eps_c * cos_theta_i + root;
+    if (std::norm(den) < 1e-24f) return {0.0f, 0.0f};
     return num / (den * den);
 }
 

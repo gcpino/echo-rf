@@ -12,7 +12,6 @@ inline constexpr float kC0     = 299792458.0f;         // Speed of light [m/s]
 inline constexpr float kPi     = 3.141592653589793238f;
 inline constexpr float kTwoPi  = 6.283185307179586477f;
 inline constexpr float kInf    = std::numeric_limits<float>::infinity();
-inline constexpr float kEps    = 1e-6f;
 
 using Complex = std::complex<float>;
 

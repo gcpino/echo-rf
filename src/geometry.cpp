@@ -1,5 +1,6 @@
 #include "echo_rf/geometry.hpp"
 
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -32,7 +33,14 @@ size_t Scene::load_obj(const std::string& path,
             std::istringstream ss(line.substr(first + 2));
             Vec3 v{};
             if (ss >> v.x >> v.y >> v.z) {
-                verts.push_back(v * scale + offset);
+                if (!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z)) {
+                    continue;
+                }
+                const Vec3 tv = v * scale + offset;
+                if (!std::isfinite(tv.x) || !std::isfinite(tv.y) || !std::isfinite(tv.z)) {
+                    continue;
+                }
+                verts.push_back(tv);
             }
         } else if (tag == 'f') {
             std::istringstream ss(line.substr(first + 2));
@@ -44,7 +52,7 @@ size_t Scene::load_obj(const std::string& path,
                 const std::string idx_str = (slash == std::string::npos) ? tok : tok.substr(0, slash);
                 char* endp = nullptr;
                 const long raw = std::strtol(idx_str.c_str(), &endp, 10);
-                if (endp == idx_str.c_str() || raw == 0) {
+                if (endp == idx_str.c_str() || *endp != '\0' || raw == 0) {
                     valid = false;
                     break;
                 }
